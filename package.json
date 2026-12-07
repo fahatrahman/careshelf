@@ -1,0 +1,22 @@
+{
+  "name": "careshelf",
+  "private": true,
+  "packageManager": "pnpm@12.26.0",
+  "scripts": {
+    "dev": "turbo run dev",
+    "build": "turbo run build",
+    "typecheck": "turbo run typecheck",
+    "test": "turbo run test",
+    "db:start": "node scripts/local-db.mjs",
+    "db:migrate": "pnpm --filter @careshelf/database migrate",
+    "db:deploy": "pnpm --filter @careshelf/database deploy:migrations",
+    "db:seed": "pnpm --filter @careshelf/database seed",
+    "db:reset": "pnpm --filter @careshelf/database reset"
+  },
+  "devDependencies": {
+    "turbo": "^2.11.14",
+    "typescript": "5.9.3",
+    "embedded-postgres": "18.7.0-beta.19",
+    "dotenv": "^17.2.0"
+  }
+}

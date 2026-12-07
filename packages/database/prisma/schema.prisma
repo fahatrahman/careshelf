@@ -1,0 +1,471 @@
+generator client {
+  provider     = "prisma-client"
+  output       = "../src/generated/prisma"
+  moduleFormat = "cjs"
+  runtime      = "nodejs"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum Role {
+  MEMBER
+  ADMIN
+}
+
+enum AccountStatus {
+  ACTIVE
+  SUSPENDED
+}
+
+enum Area {
+  DHAKA
+  GAZIPUR
+  NARAYANGANJ
+}
+
+enum ListingType {
+  FREE
+  PAID
+  BORROW
+}
+
+enum Category {
+  BOOKS
+  ELECTRONICS
+  FURNITURE
+  CLOTHING
+  KITCHEN
+  BABY_KIDS
+  SPORTS
+  TOOLS
+  MEDICAL
+  STATIONERY
+  TOYS
+  OTHER
+}
+
+enum Condition {
+  NEW
+  LIKE_NEW
+  GOOD
+  FAIR
+}
+
+enum ListingStatus {
+  PUBLISHED
+  PAUSED
+  RESERVED
+  ON_LOAN
+  COMPLETED
+  REMOVED
+}
+
+enum RequestStatus {
+  QUEUED
+  OFFERED
+  APPROVED
+  COMPLETED
+  DECLINED
+  EXPIRED
+  CANCELLED
+}
+
+enum ExchangeStatus {
+  AWAITING_HANDOVER
+  ON_LOAN
+  COMPLETED
+  CANCELLED
+  DISPUTED
+}
+
+enum PaymentStatus {
+  INITIATED
+  PAID
+  FAILED
+  CANCELLED
+}
+
+enum WantedType {
+  ANY
+  FREE
+  PAID
+  BORROW
+}
+
+enum WantedStatus {
+  ACTIVE
+  FULFILLED
+  EXPIRED
+  REMOVED
+}
+
+enum TokenType {
+  VERIFY_EMAIL
+  RESET_PASSWORD
+}
+
+enum ReportTarget {
+  LISTING
+  WANTED_POST
+  COMMENT
+  USER
+  EXCHANGE
+  CONVERSATION
+}
+
+enum ReportReason {
+  SPAM
+  SCAM
+  PROHIBITED_ITEM
+  ABUSE
+  NO_SHOW
+  NOT_AS_DESCRIBED
+  OTHER
+}
+
+enum ReportStatus {
+  OPEN
+  IN_REVIEW
+  RESOLVED
+  DISMISSED
+}
+
+/// A person's account. Profile fields live here (one profile per account).
+model User {
+  id              String        @id @default(cuid())
+  email           String        @unique
+  passwordHash    String
+  name            String
+  area            Area
+  role            Role          @default(MEMBER)
+  status          AccountStatus @default(ACTIVE)
+  emailVerifiedAt DateTime?
+  bio             String?
+  phone           String?
+  avatarUrl       String?
+  suspendedReason String?
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
+
+  sessions          Session[]
+  tokens            EmailToken[]
+  listings          Listing[]
+  requests          ItemRequest[]
+  wantedPosts       WantedPost[]
+  wantedComments    WantedComment[]
+  messages          Message[]
+  conversationsA    Conversation[]  @relation("ConversationA")
+  conversationsB    Conversation[]  @relation("ConversationB")
+  notifications     Notification[]
+  reviewsWritten    Review[]        @relation("ReviewAuthor")
+  reviewsReceived   Review[]        @relation("ReviewSubject")
+  reports           Report[]        @relation("ReportAuthor")
+  reportsHandled    Report[]        @relation("ReportHandler")
+  auditLogs         AuditLog[]
+  givenExchanges    Exchange[]      @relation("ExchangeGiver")
+  receivedExchanges Exchange[]      @relation("ExchangeReceiver")
+  paymentsMade      Payment[]       @relation("PaymentBuyer")
+  paymentsReceived  Payment[]       @relation("PaymentSeller")
+}
+
+model Session {
+  id         String   @id @default(cuid())
+  tokenHash  String   @unique
+  userId     String
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  expiresAt  DateTime
+  createdAt  DateTime @default(now())
+  lastSeenAt DateTime @default(now())
+
+  @@index([userId])
+}
+
+/// Single-use, time-limited tokens for email verification and password reset.
+model EmailToken {
+  id        String    @id @default(cuid())
+  userId    String
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  type      TokenType
+  tokenHash String    @unique
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  @@index([userId, type])
+}
+
+model Listing {
+  id            String        @id @default(cuid())
+  ownerId       String
+  owner         User          @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  type          ListingType
+  title         String
+  description   String
+  category      Category
+  condition     Condition
+  area          Area
+  price         Int?
+  maxBorrowDays Int?
+  returnTerms   String?
+  status        ListingStatus @default(PUBLISHED)
+  hiddenAt      DateTime?
+  hiddenReason  String?
+  createdAt     DateTime      @default(now())
+  updatedAt     DateTime      @updatedAt
+
+  images        ListingImage[]
+  requests      ItemRequest[]
+  exchanges     Exchange[]
+  payments      Payment[]
+  conversations Conversation[]
+  offeredIn     Message[]
+
+  @@index([type, status, createdAt])
+  @@index([ownerId])
+}
+
+model ListingImage {
+  id        String  @id @default(cuid())
+  listingId String
+  listing   Listing @relation(fields: [listingId], references: [id], onDelete: Cascade)
+  url       String
+  position  Int     @default(0)
+
+  @@index([listingId])
+}
+
+/// A member's place in an item's queue.
+model ItemRequest {
+  id             String        @id @default(cuid())
+  listingId      String
+  listing        Listing       @relation(fields: [listingId], references: [id], onDelete: Cascade)
+  requesterId    String
+  requester      User          @relation(fields: [requesterId], references: [id], onDelete: Cascade)
+  status         RequestStatus @default(QUEUED)
+  message        String?
+  borrowDays     Int?
+  offeredAt      DateTime?
+  offerExpiresAt DateTime?
+  approvedAt     DateTime?
+  closedAt       DateTime?
+  createdAt      DateTime      @default(now())
+  updatedAt      DateTime      @updatedAt
+
+  exchange Exchange?
+  payments Payment[]
+
+  @@index([listingId, status, createdAt])
+  @@index([requesterId, status])
+}
+
+/// An approved deal between giver and receiver, from approval to completion.
+model Exchange {
+  id                  String         @id @default(cuid())
+  requestId           String         @unique
+  request             ItemRequest    @relation(fields: [requestId], references: [id], onDelete: Cascade)
+  listingId           String
+  listing             Listing        @relation(fields: [listingId], references: [id], onDelete: Cascade)
+  giverId             String
+  giver               User           @relation("ExchangeGiver", fields: [giverId], references: [id], onDelete: Cascade)
+  receiverId          String
+  receiver            User           @relation("ExchangeReceiver", fields: [receiverId], references: [id], onDelete: Cascade)
+  type                ListingType
+  status              ExchangeStatus @default(AWAITING_HANDOVER)
+  agreedPrice         Int?
+  giverHandoverAt     DateTime?
+  receiverHandoverAt  DateTime?
+  completedAt         DateTime?
+  cancelledAt         DateTime?
+  createdAt           DateTime       @default(now())
+  updatedAt           DateTime       @updatedAt
+
+  loan    Loan?
+  reviews Review[]
+
+  @@index([giverId, status])
+  @@index([receiverId, status])
+}
+
+model Loan {
+  id               String    @id @default(cuid())
+  exchangeId       String    @unique
+  exchange         Exchange  @relation(fields: [exchangeId], references: [id], onDelete: Cascade)
+  startedAt        DateTime
+  dueAt            DateTime
+  giverReturnAt    DateTime?
+  receiverReturnAt DateTime?
+  returnedAt       DateTime?
+  reminderSentAt   DateTime?
+  overdueNotifiedAt DateTime?
+}
+
+model Payment {
+  id           String        @id @default(cuid())
+  tranId       String        @unique
+  requestId    String
+  request      ItemRequest   @relation(fields: [requestId], references: [id], onDelete: Cascade)
+  listingId    String
+  listing      Listing       @relation(fields: [listingId], references: [id], onDelete: Cascade)
+  buyerId      String
+  buyer        User          @relation("PaymentBuyer", fields: [buyerId], references: [id], onDelete: Cascade)
+  sellerId     String
+  seller       User          @relation("PaymentSeller", fields: [sellerId], references: [id], onDelete: Cascade)
+  amount       Int
+  currency     String        @default("BDT")
+  status       PaymentStatus @default(INITIATED)
+  gateway      String        @default("SSLCOMMERZ_SANDBOX")
+  valId        String?
+  bankTranId   String?
+  cardType     String?
+  failReason   String?
+  rawResponse  Json?
+  paidAt       DateTime?
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
+
+  @@index([buyerId])
+  @@index([sellerId])
+  @@index([requestId])
+}
+
+model WantedPost {
+  id             String       @id @default(cuid())
+  authorId       String
+  author         User         @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  title          String
+  description    String
+  category       Category
+  area           Area
+  desiredType    WantedType   @default(ANY)
+  status         WantedStatus @default(ACTIVE)
+  hiddenAt       DateTime?
+  hiddenReason   String?
+  lastActivityAt DateTime     @default(now())
+  closedAt       DateTime?
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+
+  comments      WantedComment[]
+  conversations Conversation[]
+
+  @@index([status, createdAt])
+}
+
+model WantedComment {
+  id           String     @id @default(cuid())
+  postId       String
+  post         WantedPost @relation(fields: [postId], references: [id], onDelete: Cascade)
+  authorId     String
+  author       User       @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  body         String
+  hiddenAt     DateTime?
+  hiddenReason String?
+  createdAt    DateTime   @default(now())
+
+  @@index([postId, createdAt])
+}
+
+/// One private conversation between two members about an item or a wanted post.
+model Conversation {
+  id            String      @id @default(cuid())
+  listingId     String?
+  listing       Listing?    @relation(fields: [listingId], references: [id], onDelete: SetNull)
+  wantedPostId  String?
+  wantedPost    WantedPost? @relation(fields: [wantedPostId], references: [id], onDelete: SetNull)
+  memberAId     String
+  memberA       User        @relation("ConversationA", fields: [memberAId], references: [id], onDelete: Cascade)
+  memberBId     String
+  memberB       User        @relation("ConversationB", fields: [memberBId], references: [id], onDelete: Cascade)
+  memberALastReadAt DateTime?
+  memberBLastReadAt DateTime?
+  chosenAt      DateTime?
+  closedAt      DateTime?
+  lastMessageAt DateTime    @default(now())
+  createdAt     DateTime    @default(now())
+
+  messages Message[]
+
+  @@unique([listingId, memberAId, memberBId])
+  @@unique([wantedPostId, memberAId, memberBId])
+  @@index([memberAId])
+  @@index([memberBId])
+}
+
+model Message {
+  id               String       @id @default(cuid())
+  conversationId   String
+  conversation     Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  senderId         String
+  sender           User         @relation(fields: [senderId], references: [id], onDelete: Cascade)
+  body             String
+  offeredListingId String?
+  offeredListing   Listing?     @relation(fields: [offeredListingId], references: [id], onDelete: SetNull)
+  createdAt        DateTime     @default(now())
+
+  @@index([conversationId, createdAt])
+}
+
+model Notification {
+  id        String    @id @default(cuid())
+  userId    String
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  type      String
+  title     String
+  body      String
+  link      String?
+  readAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  @@index([userId, readAt, createdAt])
+}
+
+model Review {
+  id         String   @id @default(cuid())
+  exchangeId String
+  exchange   Exchange @relation(fields: [exchangeId], references: [id], onDelete: Cascade)
+  authorId   String
+  author     User     @relation("ReviewAuthor", fields: [authorId], references: [id], onDelete: Cascade)
+  subjectId  String
+  subject    User     @relation("ReviewSubject", fields: [subjectId], references: [id], onDelete: Cascade)
+  rating     Int
+  comment    String?
+  createdAt  DateTime @default(now())
+
+  @@unique([exchangeId, authorId])
+  @@index([subjectId])
+}
+
+model Report {
+  id          String       @id @default(cuid())
+  reporterId  String
+  reporter    User         @relation("ReportAuthor", fields: [reporterId], references: [id], onDelete: Cascade)
+  targetType  ReportTarget
+  targetId    String
+  reason      ReportReason
+  details     String?
+  status      ReportStatus @default(OPEN)
+  resolution  String?
+  handledById String?
+  handledBy   User?        @relation("ReportHandler", fields: [handledById], references: [id], onDelete: SetNull)
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+
+  @@index([status, createdAt])
+  @@index([targetType, targetId])
+}
+
+model AuditLog {
+  id         String   @id @default(cuid())
+  actorId    String?
+  actor      User?    @relation(fields: [actorId], references: [id], onDelete: SetNull)
+  action     String
+  targetType String
+  targetId   String
+  details    Json?
+  createdAt  DateTime @default(now())
+
+  @@index([createdAt])
+  @@index([targetType, targetId])
+}

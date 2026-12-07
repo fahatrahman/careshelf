@@ -1,0 +1,31 @@
+{
+  "name": "@careshelf/database",
+  "version": "0.0.0",
+  "private": true,
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "scripts": {
+    "generate": "prisma generate",
+    "build": "prisma generate && tsc -p tsconfig.json",
+    "dev": "tsc -p tsconfig.json --watch --preserveWatchOutput",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "migrate": "prisma migrate dev",
+    "deploy:migrations": "prisma migrate deploy",
+    "seed": "tsx src/seed.ts",
+    "reset": "prisma migrate reset --force && tsx src/seed.ts"
+  },
+  "dependencies": {
+    "@prisma/adapter-pg": "7.10.1",
+    "@prisma/client": "7.10.1",
+    "pg": "^8.16.0",
+    "dotenv": "^17.2.0"
+  },
+  "devDependencies": {
+    "@careshelf/configuration": "workspace:*",
+    "@types/node": "^24.0.0",
+    "@types/pg": "^8.15.0",
+    "prisma": "7.10.1",
+    "tsx": "^4.20.0",
+    "typescript": "5.9.3"
+  }
+}
