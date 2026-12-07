@@ -10,7 +10,7 @@ export interface Me {
   email: string;
   name: string;
   role: "MEMBER" | "ADMIN";
-  status: "ACTIVE" | "SUSPENDED";
+  status: "ACTIVE" | "SUSPENDED" | "DELETED";
   area: string;
   avatarUrl: string | null;
   emailVerified: boolean;

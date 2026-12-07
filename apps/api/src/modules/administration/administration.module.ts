@@ -75,6 +75,7 @@ export class AdministrationService {
     const u = await this.prisma.user.findUnique({ where: { id } });
     if (!u) throw NotFound('Member');
     if (u.id === admin.id) throw BadRequest('SELF_ACTION', 'You cannot suspend your own account');
+    if (u.status === 'DELETED') throw BadRequest('ACCOUNT_DELETED', 'This account was deleted by its owner');
     if (u.role === 'ADMIN' && suspend) throw BadRequest('ADMIN_TARGET', 'Admins cannot be suspended here');
     const offered = suspend ? await this.prisma.itemRequest.findMany({ where: { requesterId: id, status: 'OFFERED' }, select: { listingId: true } }) : [];
     await this.prisma.$transaction(async (tx) => {

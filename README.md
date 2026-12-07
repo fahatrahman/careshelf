@@ -31,7 +31,7 @@ To start again with a clean database, run `pnpm db:reset`.
 
 | Feature  | Variables in `.env`                                    | Fallback when not set                          |
 |----------|--------------------------------------------------------|------------------------------------------------|
-| Email    | `RESEND_API_KEY`, `EMAIL_FROM`                         | Verification and reset links appear on screen  |
+| Email    | `BREVO_API_KEY` (or `RESEND_API_KEY`), `EMAIL_FROM`    | Verification codes and reset links appear on screen |
 | Images   | `CLOUDINARY_*`                                         | Files are saved to `apps/api/uploads`          |
 | Payments | `SSLCOMMERZ_STORE_ID`, `SSLCOMMERZ_STORE_PASSWORD` (sandbox) | A demo bKash checkout page                |
 

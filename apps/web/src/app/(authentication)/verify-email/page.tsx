@@ -1,54 +1,33 @@
 "use client";
 import Link from "next/link";
-import { useSearchParams } from "next/navigation";
-import { useQueryClient } from "@tanstack/react-query";
-import { CheckCircle2, Loader2, MailWarning, XCircle } from "lucide-react";
-import { motion } from "motion/react";
-import { Suspense, useEffect, useRef, useState } from "react";
-import { toast } from "sonner";
+import { CheckCircle2, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { errorMessage, post } from "@/lib/api";
 import { useMe } from "@/providers/auth";
-import { AuthShell, DevLink } from "@/features/authentication/auth-shell";
-
-function Verify() {
-  const token = useSearchParams().get("token");
-  const qc = useQueryClient();
-  const { me } = useMe();
-  const [state, setState] = useState<"idle" | "busy" | "ok" | "fail">(token ? "busy" : "idle");
-  const [msg, setMsg] = useState("");
-  const [devLink, setDevLink] = useState<string>();
-  const ran = useRef(false);
-  useEffect(() => {
-    if (!token || ran.current) return;
-    ran.current = true;
-    post("/auth/verify-email", { token })
-      .then(() => { setState("ok"); qc.invalidateQueries({ queryKey: ["me"] }); })
-      .catch((e) => { setState("fail"); setMsg(errorMessage(e)); });
-  }, [token, qc]);
-
-  if (state === "busy") return <div className="flex items-center gap-2"><Loader2 className="animate-spin" /> Verifying…</div>;
-  if (state === "ok")
-    return (
-      <motion.div initial={{ scale: 0.9, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} className="space-y-4">
-        <CheckCircle2 className="size-14 text-free" />
-        <p className="text-lg font-semibold">Your email is verified!</p>
-        <Button asChild className="rounded-full"><Link href="/listings/new">Share your first item</Link></Button>
-      </motion.div>
-    );
-  return (
-    <div className="space-y-4">
-      {state === "fail" ? <div className="flex items-center gap-2 text-destructive"><XCircle /> {msg}</div> : <div className="flex items-center gap-2 text-muted-foreground"><MailWarning /> Open the link we emailed you, or send a new one.</div>}
-      {me && !me.emailVerified && (
-        <Button className="rounded-full" onClick={async () => { try { const r = await post("/auth/resend-verification"); setDevLink(r.devLink); toast.success("A new link is on its way"); } catch (e) { toast.error(errorMessage(e)); } }}>Send a new verification link</Button>
-      )}
-      {me?.emailVerified && <p className="text-free">Your email is already verified.</p>}
-      {!me && <Button asChild variant="outline" className="rounded-full"><Link href="/sign-in?next=/verify-email">Sign in to resend</Link></Button>}
-      <DevLink url={devLink} label="Verify my email" />
-    </div>
-  );
-}
+import { AuthShell } from "@/features/authentication/auth-shell";
+import { VerifyCodeForm } from "@/features/authentication/verify-code";
 
 export default function VerifyEmailPage() {
-  return <AuthShell title="Verify your email"><Suspense><Verify /></Suspense></AuthShell>;
+  const { me, loading: isLoading } = useMe();
+  return (
+    <AuthShell title="Verify your email" subtitle="Verified members can share and request items.">
+      {isLoading ? (
+        <div className="flex items-center gap-2 text-muted-foreground"><Loader2 className="animate-spin" /> Loading…</div>
+      ) : !me ? (
+        <div className="space-y-4">
+          <p className="text-muted-foreground">Sign in to enter your verification code.</p>
+          <Button asChild className="rounded-full"><Link href="/sign-in?next=/verify-email">Sign in</Link></Button>
+        </div>
+      ) : me.emailVerified ? (
+        <div className="space-y-4">
+          <div className="flex items-center gap-2 text-free"><CheckCircle2 /> Your email is already verified.</div>
+          <Button asChild className="rounded-full"><Link href="/listings/new">Share an item</Link></Button>
+        </div>
+      ) : (
+        <div className="space-y-6">
+          <VerifyCodeForm email={me.email} />
+          <Button asChild variant="ghost" className="w-full rounded-full"><Link href="/dashboard">I&apos;ll do it later</Link></Button>
+        </div>
+      )}
+    </AuthShell>
+  );
 }

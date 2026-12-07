@@ -14,6 +14,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { api, errorMessage, patch, uploadImage } from "@/lib/api";
 import { areaLabel, day } from "@/lib/format";
 import { PageHeader, Pill, Section, Stars, UserAvatar } from "@/components/shared/bits";
+import { ChangePasswordSection, DeleteAccountSection } from "@/features/authentication/account-security";
 
 export default function ProfilePage() {
   const qc = useQueryClient();
@@ -53,6 +54,10 @@ export default function ProfilePage() {
           <Button type="submit" className="rounded-full" disabled={busy}>{busy && <Loader2 className="size-4 animate-spin" />} Save profile</Button>
         </form>
       </Section>
+      <div className="mt-6 space-y-6">
+        <ChangePasswordSection />
+        <DeleteAccountSection />
+      </div>
     </div>
   );
 }

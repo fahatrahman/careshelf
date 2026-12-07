@@ -17,6 +17,7 @@ enum Role {
 enum AccountStatus {
   ACTIVE
   SUSPENDED
+  DELETED
 }
 
 enum Area {
@@ -146,6 +147,7 @@ model User {
   phone           String?
   avatarUrl       String?
   suspendedReason String?
+  deletedAt       DateTime?
   createdAt       DateTime      @default(now())
   updatedAt       DateTime      @updatedAt
 
@@ -191,6 +193,8 @@ model EmailToken {
   tokenHash String    @unique
   expiresAt DateTime
   usedAt    DateTime?
+  /// Wrong guesses against a six-digit code; the code stops working after 5.
+  attempts  Int       @default(0)
   createdAt DateTime  @default(now())
 
   @@index([userId, type])

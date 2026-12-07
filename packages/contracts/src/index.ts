@@ -168,7 +168,11 @@ export const forgotPasswordSchema = z.object({
   email: z.email('Enter a valid email').transform((v) => v.toLowerCase().trim()),
 });
 export const resetPasswordSchema = z.object({ token: z.string().min(10), password });
-export const verifyEmailSchema = z.object({ token: z.string().min(10) });
+export const verifyEmailSchema = z.object({ code: z.string().trim().regex(/^\d{6}$/, 'Enter the 6-digit code') });
+export const changePasswordSchema = z
+  .object({ currentPassword: z.string().min(1, 'Enter your current password'), newPassword: password })
+  .refine((v) => v.currentPassword !== v.newPassword, { path: ['newPassword'], message: 'Choose a password different from your current one' });
+export const deleteAccountSchema = z.object({ password: z.string().min(1, 'Enter your password') });
 
 export const updateProfileSchema = z.object({
   name: z.string().trim().min(2).max(80).optional(),
@@ -287,7 +291,7 @@ export const moderationSchema = z.object({ reason: z.string().trim().min(3, 'Giv
 
 export const adminUsersQuerySchema = z.object({
   q: z.string().trim().max(100).optional(),
-  status: z.enum(['ACTIVE', 'SUSPENDED']).optional(),
+  status: z.enum(['ACTIVE', 'SUSPENDED', 'DELETED']).optional(),
   page: z.coerce.number().int().min(1).default(1),
 });
 

@@ -15,7 +15,7 @@ export default function AdminUsers() {
   return (
     <div>
       <PageHeader eyebrow="Admin" title="Members" description="Suspending a member hides their listings and passes any item offered to them to the next person in the queue." />
-      <Toolbar q={l.q} setQ={l.setQ} status={l.status} setStatus={l.setStatus} placeholder="Name or email" statuses={[["", "All"], ["ACTIVE", "Active"], ["SUSPENDED", "Suspended"]]} />
+      <Toolbar q={l.q} setQ={l.setQ} status={l.status} setStatus={l.setStatus} placeholder="Name or email" statuses={[["", "All"], ["ACTIVE", "Active"], ["SUSPENDED", "Suspended"], ["DELETED", "Deleted"]]} />
       <ListFrame loading={l.query.isLoading} empty={!d?.items.length}>
         <Table>
           <TableHeader><TableRow><TableHead>Member</TableHead><TableHead>Area</TableHead><TableHead>Status</TableHead><TableHead>Listings</TableHead><TableHead>Joined</TableHead><TableHead /></TableRow></TableHeader>
@@ -31,7 +31,7 @@ export default function AdminUsers() {
                 <TableCell>{areaLabel(u.area)}</TableCell>
                 <TableCell>
                   <div className="flex flex-col gap-1">
-                    <Pill tone={u.status === "ACTIVE" ? "green" : "red"}>{u.status.toLowerCase()}</Pill>
+                    <Pill tone={u.status === "ACTIVE" ? "green" : u.status === "DELETED" ? "gray" : "red"}>{u.status.toLowerCase()}</Pill>
                     {!u.emailVerifiedAt && <Pill tone="amber">unverified</Pill>}
                     {u.suspendedReason && <span className="max-w-48 truncate text-xs text-muted-foreground" title={u.suspendedReason}>{u.suspendedReason}</span>}
                   </div>
@@ -39,7 +39,7 @@ export default function AdminUsers() {
                 <TableCell>{u._count.listings}</TableCell>
                 <TableCell className="text-muted-foreground">{day(u.createdAt)}</TableCell>
                 <TableCell className="text-right">
-                  {u.role !== "ADMIN" && (u.status === "ACTIVE" ? (
+                  {u.role !== "ADMIN" && u.status !== "DELETED" && (u.status === "ACTIVE" ? (
                     <ReasonAction trigger={<Button size="sm" variant="outline" className="text-destructive"><Ban className="size-4" /> Suspend</Button>} title={`Suspend ${u.name}?`} description="They will be signed out and cannot use CareShelf until reactivated." path={`/admin/users/${u.id}/suspend`} confirmLabel="Suspend" destructive onDone={l.refresh} />
                   ) : (
                     <ConfirmAction trigger={<Button size="sm" variant="outline"><RotateCcw className="size-4" /> Reactivate</Button>} title={`Reactivate ${u.name}?`} onConfirm={() => post(`/admin/users/${u.id}/reactivate`).then(l.refresh)} success="Member reactivated" />

@@ -16,7 +16,7 @@ export interface AuthUser {
   email: string;
   name: string;
   role: 'MEMBER' | 'ADMIN';
-  status: 'ACTIVE' | 'SUSPENDED';
+  status: 'ACTIVE' | 'SUSPENDED' | 'DELETED';
   emailVerifiedAt: Date | null;
   area: string;
   avatarUrl: string | null;
