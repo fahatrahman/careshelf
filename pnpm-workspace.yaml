@@ -3,6 +3,10 @@ packages:
   - packages/*
 allowBuilds:
   '@embedded-postgres/windows-x64': true
+  # Local-only database; never needed on the hosting servers.
+  '@embedded-postgres/linux-x64': false
+  '@embedded-postgres/darwin-arm64': false
+  '@embedded-postgres/darwin-x64': false
   '@prisma/engines': true
   esbuild: true
   prisma: true

@@ -14,6 +14,12 @@ const img = (seed: string) => `https://picsum.photos/seed/${seed}/900/700`;
 const daysAgo = (d: number) => new Date(Date.now() - d * 86400000);
 
 async function main() {
+  // On the hosted server the seed runs at every start with --if-empty: it only fills a brand-new database
+  // and never touches one that already has members.
+  if (process.argv.includes('--if-empty') && (await prisma.user.count()) > 0) {
+    console.log('Database already has data; skipping demo seed.');
+    return;
+  }
   console.log('Clearing old data…');
   await prisma.$transaction([
     prisma.auditLog.deleteMany(),
