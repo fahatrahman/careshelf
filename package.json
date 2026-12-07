@@ -6,7 +6,7 @@
     "dev": "turbo run dev",
     "build": "turbo run build",
     "typecheck": "turbo run typecheck",
-    "test": "turbo run test",
+    "test": "pnpm --filter @careshelf/api test:e2e",
     "db:start": "node scripts/local-db.mjs",
     "db:migrate": "pnpm --filter @careshelf/database migrate",
     "db:deploy": "pnpm --filter @careshelf/database deploy:migrations",

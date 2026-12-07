@@ -20,6 +20,16 @@ pnpm dev                    # web on http://localhost:3000, API on http://localh
 
 To start again with a clean database, run `pnpm db:reset`.
 
+## Automated tests
+
+With the local database running (`pnpm db:start`), run:
+
+```powershell
+pnpm test
+```
+
+The 64 tests start the real API against a separate `careshelf_test` database (your demo data is never touched) and check the core rules: sign-up and the six-digit code, password change and account deletion, the fair queue and 24-hour offer, two-sided handover and auto-complete, borrowing and returns, payments, reviews, chat, Wanted posts, search, notifications and Admin moderation. They are in `apps/api/test`.
+
 ## Demo accounts (seeded test data only)
 
 | Role   | Email                                                   | Password  |
