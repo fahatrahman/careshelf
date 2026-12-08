@@ -10,13 +10,41 @@ import { hashPassword } from './password';
 config({ path: resolve(__dirname, '../../../.env') });
 const prisma = createPrismaClient();
 
-const img = (seed: string) => `https://picsum.photos/seed/${seed}/900/700`;
+// Product photos from Unsplash (free licence) for the demo listings.
+const PHOTO: Record<string, string> = {
+  books1: '1495446815901-a7297e633e8d',
+  books2: '1512820790803-83ca734da794',
+  stroller: '1515488042361-ee00e0ddd4e4',
+  storybooks: '1503676260728-1c00da094a0b',
+  table: '1518455027359-f3f8164ba6bd',
+  calculator: '1564939558297-fc396f18e5c7',
+  ricecooker: '1544233726-9f1d2b27be8b',
+  bicycle: '1485965120184-e220f721d03e',
+  bike2: '1532298229144-0ec0c57515c7',
+  chair: '1580480055273-228ff5388ef8',
+  drill: '1504148455328-c376907d081c',
+  wheelchair: '1631815589968-fdb09a223b1e',
+  camera: '1502920917128-1aa500764cbd',
+  tent: '1504280390367-361c6d9f38f4',
+};
+const img = (key: string) => `https://images.unsplash.com/photo-${PHOTO[key]}?auto=format&fit=crop&w=900&h=700&q=75`;
 const daysAgo = (d: number) => new Date(Date.now() - d * 86400000);
+
+/** Older demo databases used random picsum.photos scenery; swap those for the matching product photo. */
+async function refreshDemoPhotos() {
+  let n = 0;
+  for (const key of Object.keys(PHOTO)) {
+    const r = await prisma.listingImage.updateMany({ where: { url: { startsWith: `https://picsum.photos/seed/${key}/` } }, data: { url: img(key) } });
+    n += r.count;
+  }
+  if (n) console.log(`Updated ${n} demo listing photos.`);
+}
 
 async function main() {
   // On the hosted server the seed runs at every start with --if-empty: it only fills a brand-new database
-  // and never touches one that already has members.
+  // and never touches one that already has members (apart from swapping old placeholder demo photos).
   if (process.argv.includes('--if-empty') && (await prisma.user.count()) > 0) {
+    await refreshDemoPhotos();
     console.log('Database already has data; skipping demo seed.');
     return;
   }

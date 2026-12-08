@@ -30,6 +30,7 @@ export function SiteFooter() {
         <span>© {new Date().getFullYear()} CareShelf · CSE495 Group 4 prototype</span>
         <Link href="/privacy" className="hover:text-foreground">Privacy</Link>
         <Link href="/terms" className="hover:text-foreground">Terms</Link>
+        <a href="https://unsplash.com" target="_blank" rel="noreferrer" className="hover:text-foreground">Product photos: Unsplash</a>
       </div>
     </footer>
   );
