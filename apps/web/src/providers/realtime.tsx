@@ -36,6 +36,9 @@ export function RealtimeProvider({ children }: { children: ReactNode }) {
           qc.invalidateQueries({ queryKey: ["requests"] });
           qc.invalidateQueries({ queryKey: ["exchanges"] });
           qc.invalidateQueries({ queryKey: ["listing"] });
+          qc.invalidateQueries({ queryKey: ["listings"] });
+          qc.invalidateQueries({ queryKey: ["stats"] });
+          qc.invalidateQueries({ queryKey: ["member"] });
           if (n.link?.startsWith("/chats/") && window.location.pathname === n.link) return;
           toast(n.title, { description: n.body });
         });

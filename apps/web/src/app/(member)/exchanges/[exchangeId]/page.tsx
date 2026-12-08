@@ -55,7 +55,11 @@ export default function ExchangePage() {
   const router = useRouter();
   const qc = useQueryClient();
   const { data: e, isLoading, error } = useQuery({ queryKey: ["exchanges", exchangeId], queryFn: () => api(`/exchanges/${exchangeId}`) });
-  const refresh = () => qc.invalidateQueries({ queryKey: ["exchanges"] });
+  const refresh = () => {
+    qc.invalidateQueries({ queryKey: ["exchanges"] });
+    // A finished handover takes the item off the browse pages and adds it to both profiles' history.
+    for (const key of ["listings", "listing", "stats", "member"]) qc.invalidateQueries({ queryKey: [key] });
+  };
   if (isLoading) return <div className="mx-auto max-w-4xl p-8"><Skeleton className="h-96 rounded-2xl" /></div>;
   if (error || !e) return <div className="py-24 text-center text-xl font-semibold">{errorMessage(error) || "Exchange not found"}</div>;
 

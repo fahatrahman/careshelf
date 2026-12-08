@@ -1,11 +1,13 @@
 "use client";
 import { useParams } from "next/navigation";
+import Link from "next/link";
+import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { motion } from "motion/react";
-import { CalendarDays, CheckCircle2, MapPin } from "lucide-react";
+import { AnimatePresence, motion } from "motion/react";
+import { CalendarDays, CheckCircle2, History, MapPin } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { api, qs } from "@/lib/api";
-import { ago, areaLabel, day } from "@/lib/format";
+import { ago, areaLabel, day, taka } from "@/lib/format";
 import { useMe } from "@/providers/auth";
 import { ReportDialog } from "@/components/shared/actions";
 import { EmptyState, Section, Stars, TypeBadge, UserAvatar } from "@/components/shared/bits";
@@ -40,6 +42,7 @@ export default function MemberPage() {
         {me && me.id !== u.id && <div className="relative mt-3"><ReportDialog targetType="USER" targetId={u.id} label="Report member" /></div>}
       </motion.div>
       <MemberListings memberId={u.id} />
+      <ExchangeHistory history={u.history ?? []} />
       <Section title="Reviews">
         {!u.reviews.length ? <EmptyState title="No reviews yet" description="Reviews appear after completed exchanges." /> : (
           <div className="space-y-4">
@@ -75,6 +78,83 @@ function MemberListings({ memberId }: { memberId: string }) {
           </a>
         ))}
       </div>
+    </Section>
+  );
+}
+
+// What the member did in each completed exchange, from their side.
+const ROLE_VERB: Record<string, Record<string, { verb: string; prep: string }>> = {
+  PAID: { GIVER: { verb: "Sold", prep: "to" }, RECEIVER: { verb: "Bought", prep: "from" } },
+  FREE: { GIVER: { verb: "Gave away", prep: "to" }, RECEIVER: { verb: "Received", prep: "from" } },
+  BORROW: { GIVER: { verb: "Lent", prep: "to" }, RECEIVER: { verb: "Borrowed", prep: "from" } },
+};
+const verbOf = (h: any) => ROLE_VERB[h.type]?.[h.role] ?? { verb: "Exchanged", prep: "with" };
+
+function ExchangeHistory({ history }: { history: any[] }) {
+  const [filter, setFilter] = useState("ALL");
+  const counts = history.reduce<Record<string, number>>((acc, h) => ({ ...acc, [verbOf(h).verb]: (acc[verbOf(h).verb] ?? 0) + 1 }), {});
+  const shown = filter === "ALL" ? history : history.filter((h) => verbOf(h).verb === filter);
+  return (
+    <Section title={<span className="inline-flex items-center gap-2"><History className="size-4 text-primary" />Exchange history</span>}>
+      {!history.length ? (
+        <EmptyState icon={History} title="No completed exchanges yet" description="Items this member sells, gives away, lends or borrows appear here once both sides confirm the handover." />
+      ) : (
+        <>
+          <div className="mb-4 flex flex-wrap gap-2">
+            {["ALL", ...Object.keys(counts)].map((k) => (
+              <button
+                key={k}
+                onClick={() => setFilter(k)}
+                className={`relative rounded-full border px-3 py-1 text-xs font-medium transition ${filter === k ? "border-transparent text-primary-foreground" : "hover:border-primary/40"}`}
+              >
+                {filter === k && <motion.span layoutId="history-filter" className="absolute inset-0 rounded-full bg-primary" transition={{ type: "spring", stiffness: 400, damping: 30 }} />}
+                <span className="relative">{k === "ALL" ? `All (${history.length})` : `${k} (${counts[k]})`}</span>
+              </button>
+            ))}
+          </div>
+          <div className="space-y-2">
+            <AnimatePresence initial={false} mode="popLayout">
+              {shown.map((h, i) => {
+                const v = verbOf(h);
+                return (
+                  <motion.div
+                    key={h.id}
+                    layout
+                    initial={{ opacity: 0, y: 8 }}
+                    animate={{ opacity: 1, y: 0, transition: { delay: i * 0.03 } }}
+                    exit={{ opacity: 0, scale: 0.97 }}
+                    className="flex items-center gap-3 rounded-xl border p-3 transition hover:border-primary/40 hover:bg-primary/5"
+                  >
+                    {h.listing.imageUrl ? <img src={h.listing.imageUrl} alt="" className="size-14 shrink-0 rounded-lg object-cover" /> : <div className="size-14 shrink-0 rounded-lg bg-muted" />}
+                    <div className="min-w-0 flex-1">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <TypeBadge type={h.type} />
+                        <span className="text-xs text-muted-foreground">{h.completedAt ? day(h.completedAt) : ""}</span>
+                      </div>
+                      <Link href={`/items/${h.listing.id}`} className="mt-1 block truncate font-medium hover:text-primary">{h.listing.title}</Link>
+                      <div className="text-sm text-muted-foreground">
+                        {v.verb} {v.prep}{" "}
+                        <Link href={`/members/${h.otherMember.id}`} className="font-medium text-foreground hover:text-primary">{h.otherMember.name}</Link>
+                        {h.price != null && <> for <span className="font-medium text-foreground">{taka(h.price)}</span></>}
+                      </div>
+                    </div>
+                    <div className="shrink-0 text-right">
+                      {h.review ? (
+                        <>
+                          <Stars value={h.review.rating} />
+                          <div className="text-xs text-muted-foreground">rated by {h.otherMember.name.split(" ")[0]}</div>
+                        </>
+                      ) : (
+                        <span className="text-xs text-muted-foreground">Not rated yet</span>
+                      )}
+                    </div>
+                  </motion.div>
+                );
+              })}
+            </AnimatePresence>
+          </div>
+        </>
+      )}
     </Section>
   );
 }

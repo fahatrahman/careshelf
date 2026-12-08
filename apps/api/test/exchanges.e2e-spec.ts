@@ -251,6 +251,32 @@ describe('Queue and exchanges', () => {
       expect(review.subjectId).toBe(giver.id);
     });
 
+    it('takes a finished item off the browse pages and adds it to both profiles\' history with the rating', async () => {
+      const giver = await t.member();
+      const buyer = await t.member();
+      const item = await t.listing(giver, 'PAID', { price: 1500 });
+      const title = (await t.prisma.listing.findUniqueOrThrow({ where: { id: item } })).title;
+      const inBrowse = async () => ((await buyer.get(`/listings?type=PAID&q=${encodeURIComponent(title)}`)).body.items as { id: string }[]).some((l) => l.id === item);
+      expect(await inBrowse()).toBe(true);
+
+      const req = await request(buyer, item);
+      const start = await buyer.post('/payments/start', { requestId: req });
+      expect((await buyer.post('/payments/mock/complete', { tranId: start.body.tranId, outcome: 'success' })).status).toBeLessThan(300);
+      const ex = (await t.prisma.exchange.findFirstOrThrow({ where: { listingId: item } })).id;
+      expect(await inBrowse()).toBe(true); // reserved items stay visible while the handover is pending
+      await giver.post(`/exchanges/${ex}/handover`);
+      await buyer.post(`/exchanges/${ex}/handover`);
+      expect(await inBrowse()).toBe(false);
+
+      await buyer.post('/reviews', { exchangeId: ex, rating: 4, comment: 'Smooth sale' });
+      const seller = (await buyer.get(`/users/${giver.id}`)).body;
+      expect(seller.history).toEqual([
+        expect.objectContaining({ id: ex, type: 'PAID', role: 'GIVER', price: 1500, listing: expect.objectContaining({ id: item }), otherMember: expect.objectContaining({ id: buyer.id }), review: expect.objectContaining({ rating: 4 }) }),
+      ]);
+      const bought = (await giver.get(`/users/${buyer.id}`)).body;
+      expect(bought.history).toEqual([expect.objectContaining({ id: ex, role: 'RECEIVER', otherMember: expect.objectContaining({ id: giver.id }), review: null })]);
+    });
+
     it('stops outsiders reviewing and rejects ratings outside 1–5', async () => {
       const { taker, ex, finish } = await completed();
       await finish();

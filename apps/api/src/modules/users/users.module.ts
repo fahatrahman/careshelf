@@ -22,7 +22,7 @@ export class UsersService {
       select: { id: true, name: true, area: true, bio: true, avatarUrl: true, createdAt: true, status: true },
     });
     if (!user || user.status === 'SUSPENDED') throw NotFound('Member');
-    const [rating, completed, reviews] = await Promise.all([
+    const [rating, completed, reviews, exchanges] = await Promise.all([
       this.rating(id),
       this.prisma.exchange.count({ where: { status: 'COMPLETED', OR: [{ giverId: id }, { receiverId: id }] } }),
       this.prisma.review.findMany({
@@ -31,9 +31,40 @@ export class UsersService {
         take: 20,
         include: { author: { select: { id: true, name: true, avatarUrl: true } }, exchange: { select: { type: true, listing: { select: { title: true } } } } },
       }),
+      this.prisma.exchange.findMany({
+        where: { status: 'COMPLETED', OR: [{ giverId: id }, { receiverId: id }] },
+        orderBy: { completedAt: 'desc' },
+        take: 50,
+        select: {
+          id: true,
+          type: true,
+          agreedPrice: true,
+          completedAt: true,
+          giverId: true,
+          giver: { select: { id: true, name: true, avatarUrl: true } },
+          receiver: { select: { id: true, name: true, avatarUrl: true } },
+          listing: { select: { id: true, title: true, price: true, images: { orderBy: { position: 'asc' }, take: 1, select: { url: true } } } },
+          reviews: { where: { subjectId: id }, select: { rating: true, comment: true } },
+        },
+      }),
     ]);
+    // Completed exchanges from this member's side: sold/bought, gave/received, lent/borrowed,
+    // with the rating the other member gave them for that exchange (if any).
+    const history = exchanges.map((e) => {
+      const role = e.giverId === id ? 'GIVER' : 'RECEIVER';
+      return {
+        id: e.id,
+        type: e.type,
+        role,
+        completedAt: e.completedAt,
+        price: e.type === 'PAID' ? (e.agreedPrice ?? e.listing.price) : null,
+        listing: { id: e.listing.id, title: e.listing.title, imageUrl: e.listing.images[0]?.url ?? null },
+        otherMember: role === 'GIVER' ? e.receiver : e.giver,
+        review: e.reviews[0] ?? null,
+      };
+    });
     const { status, ...rest } = user;
-    return { ...rest, rating, completedExchanges: completed, reviews };
+    return { ...rest, rating, completedExchanges: completed, reviews, history };
   }
 }
 
