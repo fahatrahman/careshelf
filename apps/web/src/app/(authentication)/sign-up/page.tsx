@@ -67,6 +67,7 @@ export default function SignUpPage() {
           <Select value={v.area} onValueChange={set("area")}><SelectTrigger className="h-11 w-full"><SelectValue /></SelectTrigger><SelectContent>{AREAS.map((a) => <SelectItem key={a} value={a}>{areaLabel(a)}</SelectItem>)}</SelectContent></Select>
         </div>
         <Button type="submit" className="h-11 w-full rounded-full" disabled={busy}>{busy && <Loader2 className="size-4 animate-spin" />} Create account</Button>
+        <p className="text-center text-xs text-muted-foreground">By joining you agree to our <Link href="/terms" className="underline hover:text-foreground">Terms</Link> and <Link href="/privacy" className="underline hover:text-foreground">Privacy policy</Link>.</p>
         <p className="text-center text-sm text-muted-foreground">Already a member? <Link href="/sign-in" className="font-medium text-primary hover:underline">Sign in</Link></p>
       </form>
     </AuthShell>

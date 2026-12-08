@@ -26,7 +26,11 @@ export function SiteFooter() {
           <Link className="block text-muted-foreground hover:text-foreground" href="/wanted/new">Post a request</Link>
         </div>
       </div>
-      <div className="border-t py-4 text-center text-xs text-muted-foreground">© {new Date().getFullYear()} CareShelf · CSE495 Group 4 prototype</div>
+      <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1 border-t py-4 text-center text-xs text-muted-foreground">
+        <span>© {new Date().getFullYear()} CareShelf · CSE495 Group 4 prototype</span>
+        <Link href="/privacy" className="hover:text-foreground">Privacy</Link>
+        <Link href="/terms" className="hover:text-foreground">Terms</Link>
+      </div>
     </footer>
   );
 }
