@@ -9,12 +9,24 @@ import { GlobalExceptionFilter } from '../src/common/exception.filter';
 import { requestIdMiddleware } from '../src/common/request-id.middleware';
 import { PrismaService } from '../src/database/prisma.service';
 
-export type Res<T = any> = { status: number; body: T };
+export type Res<T = any> = { status: number; body: T; location: string | null };
 
-/** A browser-like client: keeps the session cookie between calls. */
+/** A browser-like client: keeps cookies between calls (the session cookie and the short Google sign-in cookies). */
 export class Client {
-  cookie = '';
+  readonly jar = new Map<string, string>();
   constructor(private readonly base: string) {}
+
+  /** The Cookie header this client sends. Setting it replaces every cookie. */
+  get cookie() {
+    return [...this.jar].map(([k, v]) => `${k}=${v}`).join('; ');
+  }
+  set cookie(header: string) {
+    this.jar.clear();
+    for (const part of header.split(';')) {
+      const [k, ...v] = part.trim().split('=');
+      if (k) this.jar.set(k, v.join('='));
+    }
+  }
 
   async call<T = any>(method: string, path: string, json?: unknown): Promise<Res<T>> {
     const res = await fetch(this.base + path, {
@@ -23,15 +35,18 @@ export class Client {
       body: json !== undefined ? JSON.stringify(json) : undefined,
       redirect: 'manual',
     });
-    const set = res.headers.getSetCookie().find((c) => c.startsWith('cs_session='));
-    if (set) {
-      const value = set.split(';')[0];
-      this.cookie = value === 'cs_session=' ? '' : value;
+    for (const set of res.headers.getSetCookie()) {
+      const [pair, ...attrs] = set.split(';');
+      const [k, ...v] = pair.split('=');
+      const value = v.join('=');
+      const expired = attrs.some((a) => /expires=thu, 01 jan 1970/i.test(a.trim()) || /^max-age=0$/i.test(a.trim()));
+      if (!value || expired) this.jar.delete(k);
+      else this.jar.set(k, value);
     }
     const text = await res.text();
     let body: any = text;
     try { body = JSON.parse(text); } catch { /* not JSON */ }
-    return { status: res.status, body };
+    return { status: res.status, body, location: res.headers.get('location') };
   }
   get = <T = any>(path: string) => this.call<T>('GET', path);
   post = <T = any>(path: string, json: unknown = {}) => this.call<T>('POST', path, json);

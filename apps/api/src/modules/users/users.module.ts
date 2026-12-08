@@ -45,7 +45,7 @@ export class UsersController {
   @Auth()
   async myProfile(@CurrentUser() u: AuthUser) {
     const user = await this.prisma.user.findUniqueOrThrow({ where: { id: u.id } });
-    return { ...publicSelf(user), bio: user.bio, phone: user.phone, createdAt: user.createdAt, rating: await this.users.rating(u.id) };
+    return { ...publicSelf(user), bio: user.bio, phone: user.phone, createdAt: user.createdAt, rating: await this.users.rating(u.id), hasPassword: !!user.passwordHash, googleLinked: !!user.googleId };
   }
 
   @Patch('me/profile')

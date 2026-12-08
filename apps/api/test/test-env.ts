@@ -25,6 +25,9 @@ export function useTestEnvironment() {
     CLOUDINARY_CLOUD_NAME: '',
     CLOUDINARY_API_KEY: '',
     CLOUDINARY_API_SECRET: '',
+    // Google is switched on with fake keys; the tests replace the call to Google itself.
+    GOOGLE_CLIENT_ID: 'test-client.apps.googleusercontent.com',
+    GOOGLE_CLIENT_SECRET: 'test-google-secret',
     SSLCOMMERZ_STORE_ID: '',
     SSLCOMMERZ_STORE_PASSWORD: '',
   });

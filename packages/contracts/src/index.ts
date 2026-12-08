@@ -169,10 +169,13 @@ export const forgotPasswordSchema = z.object({
 });
 export const resetPasswordSchema = z.object({ token: z.string().min(10), password });
 export const verifyEmailSchema = z.object({ code: z.string().trim().regex(/^\d{6}$/, 'Enter the 6-digit code') });
+/** `currentPassword` may be left out only by members who signed up with Google and never set a password. */
 export const changePasswordSchema = z
-  .object({ currentPassword: z.string().min(1, 'Enter your current password'), newPassword: password })
+  .object({ currentPassword: z.string().optional(), newPassword: password })
   .refine((v) => v.currentPassword !== v.newPassword, { path: ['newPassword'], message: 'Choose a password different from your current one' });
-export const deleteAccountSchema = z.object({ password: z.string().min(1, 'Enter your password') });
+/** Members with a password confirm with it; Google-only members type DELETE. */
+export const deleteAccountSchema = z.object({ password: z.string().optional(), confirm: z.string().optional() });
+export const googleCompleteSchema = z.object({ area: z.enum(AREAS) });
 
 export const updateProfileSchema = z.object({
   name: z.string().trim().min(2).max(80).optional(),

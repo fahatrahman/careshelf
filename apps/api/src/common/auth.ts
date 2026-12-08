@@ -85,17 +85,32 @@ export const OptionalAuth = () => UseGuards(AuthGuard);
 
 export const CurrentUser = createParamDecorator((_: unknown, ctx: ExecutionContext) => ctx.switchToHttp().getRequest<AuthedRequest>().user);
 
-/* ---- Short-lived signed tokens for the WebSocket connection ---- */
-export function signSocketToken(userId: string, ttlSeconds = 300) {
-  const payload = Buffer.from(JSON.stringify({ sub: userId, exp: Math.floor(Date.now() / 1000) + ttlSeconds })).toString('base64url');
+/* ---- Short-lived signed tokens (WebSocket connection, Google sign-in cookies) ---- */
+/** Signs a small JSON payload with the session secret. `purpose` stops one kind of token being used as another. */
+export function signPayload(purpose: string, data: Record<string, unknown>, ttlSeconds: number) {
+  const payload = Buffer.from(JSON.stringify({ ...data, purpose, exp: Math.floor(Date.now() / 1000) + ttlSeconds })).toString('base64url');
   const sig = createHmac('sha256', env.SESSION_SECRET).update(payload).digest('base64url');
   return `${payload}.${sig}`;
 }
-export function verifySocketToken(token: string): string | null {
+/** Returns the payload if the signature is valid, the purpose matches and it has not expired. */
+export function verifyPayload<T = Record<string, unknown>>(purpose: string, token: string | undefined): T | null {
   const [payload, sig] = (token ?? '').split('.');
   if (!payload || !sig) return null;
   const expected = createHmac('sha256', env.SESSION_SECRET).update(payload).digest('base64url');
   if (sig.length !== expected.length || !timingSafeEqual(Buffer.from(sig), Buffer.from(expected))) return null;
-  const data = JSON.parse(Buffer.from(payload, 'base64url').toString());
-  return data.exp > Date.now() / 1000 ? data.sub : null;
+  try {
+    const data = JSON.parse(Buffer.from(payload, 'base64url').toString());
+    return data.purpose === purpose && data.exp > Date.now() / 1000 ? (data as T) : null;
+  } catch {
+    return null;
+  }
+}
+export const signSocketToken = (userId: string, ttlSeconds = 300) => signPayload('socket', { sub: userId }, ttlSeconds);
+export const verifySocketToken = (token: string): string | null => verifyPayload<{ sub: string }>('socket', token)?.sub ?? null;
+
+/** Starts a new signed-in session and returns its cookie token. */
+export async function startSession(prisma: PrismaService, userId: string) {
+  const token = newToken();
+  await prisma.session.create({ data: { userId, tokenHash: sha256(token), expiresAt: new Date(Date.now() + SESSION_DAYS * 86400000) } });
+  return token;
 }

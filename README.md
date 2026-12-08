@@ -28,7 +28,7 @@ With the local database running (`pnpm db:start`), run:
 pnpm test
 ```
 
-The 64 tests start the real API against a separate `careshelf_test` database (your demo data is never touched) and check the core rules: sign-up and the six-digit code, password change and account deletion, the fair queue and 24-hour offer, two-sided handover and auto-complete, borrowing and returns, payments, reviews, chat, Wanted posts, search, notifications and Admin moderation. They are in `apps/api/test`.
+The 79 tests start the real API against a separate `careshelf_test` database (your demo data is never touched) and check the core rules: sign-up and the six-digit code, Google sign-in, password change and account deletion, the fair queue and 24-hour offer, two-sided handover and auto-complete, borrowing and returns, payments, reviews, chat, Wanted posts, search, notifications and Admin moderation. They are in `apps/api/test`.
 
 ## Demo accounts (seeded test data only)
 
@@ -43,6 +43,7 @@ The 64 tests start the real API against a separate `careshelf_test` database (yo
 |----------|--------------------------------------------------------|------------------------------------------------|
 | Email    | `BREVO_API_KEY` (or `RESEND_API_KEY`), `EMAIL_FROM`    | Verification codes and reset links appear on screen |
 | Images   | `CLOUDINARY_*`                                         | Files are saved to `apps/api/uploads`          |
+| Google sign-in | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`          | The "Continue with Google" button is hidden |
 | Payments | `SSLCOMMERZ_STORE_ID`, `SSLCOMMERZ_STORE_PASSWORD` (sandbox) | A demo bKash checkout page                |
 
 Never commit `.env`.

@@ -3,13 +3,14 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useQueryClient } from "@tanstack/react-query";
 import { Loader2 } from "lucide-react";
-import { Suspense, useState } from "react";
+import { Suspense, useEffect, useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { errorMessage, post } from "@/lib/api";
 import { AuthShell } from "@/features/authentication/auth-shell";
+import { GOOGLE_ERRORS, GoogleSignIn } from "@/features/authentication/google-button";
 
 function SignInForm() {
   const router = useRouter();
@@ -19,7 +20,11 @@ function SignInForm() {
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
   const next = params.get("next");
+  const error = params.get("error");
+  useEffect(() => { if (error && GOOGLE_ERRORS[error]) toast.error(GOOGLE_ERRORS[error], { id: "google-error" }); }, [error]);
   return (
+    <div className="space-y-4">
+    <GoogleSignIn next={next} />
     <form
       className="space-y-4"
       onSubmit={async (e) => {
@@ -42,6 +47,7 @@ function SignInForm() {
       <Button type="submit" className="h-11 w-full rounded-full" disabled={busy}>{busy && <Loader2 className="size-4 animate-spin" />} Sign in</Button>
       <p className="text-center text-sm text-muted-foreground">New here? <Link href="/sign-up" className="font-medium text-primary hover:underline">Create an account</Link></p>
     </form>
+    </div>
   );
 }
 

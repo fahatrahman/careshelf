@@ -14,6 +14,7 @@ import { ApiError, errorMessage, post } from "@/lib/api";
 import { areaLabel } from "@/lib/format";
 import { AuthShell, FieldError } from "@/features/authentication/auth-shell";
 import { VerifyCodeForm } from "@/features/authentication/verify-code";
+import { GoogleSignIn } from "@/features/authentication/google-button";
 
 export default function SignUpPage() {
   const qc = useQueryClient();
@@ -36,6 +37,7 @@ export default function SignUpPage() {
 
   return (
     <AuthShell title="Join CareShelf" subtitle="Free forever. Takes less than a minute.">
+      <div className="mb-4"><GoogleSignIn /></div>
       <form
         className="space-y-4"
         onSubmit={async (e) => {

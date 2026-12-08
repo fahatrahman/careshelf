@@ -5,6 +5,7 @@ import { IntegrationsModule } from './integrations/integrations.module';
 import { JobsModule } from './jobs/jobs.module';
 import { AdministrationModule } from './modules/administration/administration.module';
 import { AuthenticationModule } from './modules/authentication/authentication.module';
+import { GoogleAuthModule } from './modules/authentication/google.module';
 import { ChatModule } from './modules/chat/chat.module';
 import { ExchangesModule } from './modules/exchanges/exchanges.module';
 import { HealthModule } from './modules/health/health.module';
@@ -21,7 +22,7 @@ import { WantedModule } from './modules/wanted/wanted.module';
 @Module({
   imports: [
     DatabaseModule, CommonModule, IntegrationsModule, NotificationsModule,
-    HealthModule, AuthenticationModule, UsersModule, UploadsModule, ListingsModule, RequestsModule, ExchangesModule,
+    HealthModule, AuthenticationModule, GoogleAuthModule, UsersModule, UploadsModule, ListingsModule, RequestsModule, ExchangesModule,
     PaymentsModule, WantedModule, ChatModule, ReviewsModule, ReportsModule, AdministrationModule, JobsModule,
   ],
 })

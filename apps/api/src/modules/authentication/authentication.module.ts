@@ -7,7 +7,7 @@ import {
 import type { SignInInput, SignUpInput } from '@careshelf/contracts';
 import { hashPassword, verifyPassword } from '@careshelf/database';
 import {
-  Auth, AuthUser, AuthedRequest, CurrentUser, OptionalAuth, SESSION_DAYS, clearSessionCookie, newToken, setSessionCookie, sha256,
+  Auth, AuthUser, AuthedRequest, CurrentUser, OptionalAuth, clearSessionCookie, newToken, setSessionCookie, sha256, startSession,
 } from '../../common/auth';
 import { AppError, BadRequest, Conflict } from '../../common/errors';
 import { days, fromNow, hours } from '../../common/time';
@@ -76,32 +76,34 @@ export class AuthenticationService {
     return record;
   }
 
-  async createSession(userId: string) {
-    const token = newToken();
-    await this.prisma.session.create({ data: { userId, tokenHash: sha256(token), expiresAt: fromNow(days(SESSION_DAYS)) } });
-    return token;
+  createSession(userId: string) {
+    return startSession(this.prisma, userId);
   }
 
-  async changePassword(userId: string, sessionId: string | undefined, currentPassword: string, newPassword: string) {
+  async changePassword(userId: string, sessionId: string | undefined, currentPassword: string | undefined, newPassword: string) {
     const user = await this.prisma.user.findUniqueOrThrow({ where: { id: userId } });
-    if (!(await verifyPassword(currentPassword, user.passwordHash)))
+    // Members who joined with Google may set a first password without a current one.
+    if (user.passwordHash && !(currentPassword && (await verifyPassword(currentPassword, user.passwordHash))))
       throw BadRequest('WRONG_PASSWORD', 'Your current password is incorrect');
     await this.prisma.$transaction([
       this.prisma.user.update({ where: { id: userId }, data: { passwordHash: await hashPassword(newPassword) } }),
       // Other devices are signed out; this one stays signed in.
       this.prisma.session.deleteMany({ where: { userId, ...(sessionId && { id: { not: sessionId } }) } }),
     ]);
-    await this.email.send(user.email, 'Your CareShelf password was changed', `Hi ${user.name}, your CareShelf password was just changed and your other devices were signed out. If this was not you, reset your password now.`, { label: 'Reset password', url: `${env.WEB_URL}/forgot-password` });
+    await this.email.send(user.email, user.passwordHash ? 'Your CareShelf password was changed' : 'You set a CareShelf password', `Hi ${user.name}, your CareShelf password was just ${user.passwordHash ? 'changed' : 'set'} and your other devices were signed out. If this was not you, reset your password now.`, { label: 'Reset password', url: `${env.WEB_URL}/forgot-password` });
   }
 
   /**
    * Deletes the account. Exchanges, payments and reviews stay for the other members' records,
    * so the account is anonymised rather than erased: name, email, phone, photo and password are removed.
    */
-  async deleteAccount(userId: string, password: string) {
+  async deleteAccount(userId: string, input: { password?: string; confirm?: string }) {
     const user = await this.prisma.user.findUniqueOrThrow({ where: { id: userId } });
-    if (!(await verifyPassword(password, user.passwordHash)))
-      throw BadRequest('WRONG_PASSWORD', 'Your password is incorrect');
+    if (user.passwordHash) {
+      if (!(input.password && (await verifyPassword(input.password, user.passwordHash)))) throw BadRequest('WRONG_PASSWORD', 'Your password is incorrect');
+    } else if (input.confirm?.trim().toUpperCase() !== 'DELETE') {
+      throw BadRequest('CONFIRM_DELETE', 'Type DELETE to confirm');
+    }
     if (user.role === 'ADMIN') throw BadRequest('ADMIN_ACCOUNT', 'Admin accounts cannot be deleted here');
     const [activeExchanges, approved, busyListings] = await Promise.all([
       this.prisma.exchange.count({ where: { OR: [{ giverId: userId }, { receiverId: userId }], status: { in: ['AWAITING_HANDOVER', 'ON_LOAN', 'DISPUTED'] } } }),
@@ -125,7 +127,7 @@ export class AuthenticationService {
         where: { id: userId },
         data: {
           status: 'DELETED', deletedAt: now, name: 'Deleted member', email: `deleted-${userId}@deleted.careshelf.invalid`,
-          passwordHash: await hashPassword(newToken()), phone: null, bio: null, avatarUrl: null,
+          passwordHash: null, googleId: null, phone: null, bio: null, avatarUrl: null,
         },
       });
     });
@@ -147,7 +149,7 @@ export class AuthenticationService {
   async signIn(input: SignInInput) {
     const user = await this.prisma.user.findUnique({ where: { email: input.email } });
     // Same message whether the email exists or not, so accounts cannot be discovered.
-    if (!user || !(await verifyPassword(input.password, user.passwordHash)))
+    if (!user || !user.passwordHash || !(await verifyPassword(input.password, user.passwordHash)))
       throw new AppError('INVALID_CREDENTIALS', 'Email or password is incorrect', 401);
     if (user.status === 'SUSPENDED')
       throw new AppError('ACCOUNT_SUSPENDED', 'Your account is suspended. Please contact the CareShelf team.', 403);
@@ -257,7 +259,7 @@ export class AuthenticationController {
   @Post('change-password')
   @HttpCode(200)
   @Auth()
-  async changePassword(@Body(new ZodPipe(changePasswordSchema)) body: { currentPassword: string; newPassword: string }, @CurrentUser() user: AuthUser, @Req() req: AuthedRequest) {
+  async changePassword(@Body(new ZodPipe(changePasswordSchema)) body: { currentPassword?: string; newPassword: string }, @CurrentUser() user: AuthUser, @Req() req: AuthedRequest) {
     await this.auth.changePassword(user.id, req.sessionId, body.currentPassword, body.newPassword);
     return { ok: true };
   }
@@ -265,8 +267,8 @@ export class AuthenticationController {
   @Post('delete-account')
   @HttpCode(200)
   @Auth()
-  async deleteAccount(@Body(new ZodPipe(deleteAccountSchema)) body: { password: string }, @CurrentUser() user: AuthUser, @Res({ passthrough: true }) res: Response) {
-    await this.auth.deleteAccount(user.id, body.password);
+  async deleteAccount(@Body(new ZodPipe(deleteAccountSchema)) body: { password?: string; confirm?: string }, @CurrentUser() user: AuthUser, @Res({ passthrough: true }) res: Response) {
+    await this.auth.deleteAccount(user.id, body);
     clearSessionCookie(res);
     return { ok: true };
   }

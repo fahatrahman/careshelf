@@ -36,7 +36,7 @@ export default function ProfilePage() {
           <input ref={file} type="file" hidden accept="image/jpeg,image/png,image/webp" onChange={async (e) => { const f = e.target.files?.[0]; if (!f) return; try { const url = await uploadImage(f); setV((s) => ({ ...s, avatarUrl: url })); } catch (err) { toast.error(errorMessage(err)); } }} />
           <div>
             <div className="text-lg font-semibold">{data.name}</div>
-            <div className="text-sm text-muted-foreground">{data.email} {data.emailVerified ? <Pill tone="green">Verified</Pill> : <Link href="/verify-email"><Pill tone="amber">Not verified</Pill></Link>}</div>
+            <div className="text-sm text-muted-foreground">{data.email} {data.emailVerified ? <Pill tone="green">Verified</Pill> : <Link href="/verify-email"><Pill tone="amber">Not verified</Pill></Link>} {data.googleLinked && <Pill tone="gray">Google linked</Pill>}</div>
             <div className="mt-1 flex items-center gap-2 text-xs text-muted-foreground"><Stars value={data.rating.average} /> {data.rating.count} reviews · joined {day(data.createdAt)}</div>
           </div>
         </div>
@@ -55,8 +55,8 @@ export default function ProfilePage() {
         </form>
       </Section>
       <div className="mt-6 space-y-6">
-        <ChangePasswordSection />
-        <DeleteAccountSection />
+        <ChangePasswordSection hasPassword={data.hasPassword} onChanged={() => qc.invalidateQueries({ queryKey: ["profile"] })} />
+        <DeleteAccountSection hasPassword={data.hasPassword} />
       </div>
     </div>
   );

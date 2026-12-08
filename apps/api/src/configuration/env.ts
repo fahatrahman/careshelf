@@ -19,6 +19,8 @@ const schema = z.object({
   CLOUDINARY_CLOUD_NAME: z.string().optional().default(''),
   CLOUDINARY_API_KEY: z.string().optional().default(''),
   CLOUDINARY_API_SECRET: z.string().optional().default(''),
+  GOOGLE_CLIENT_ID: z.string().optional().default(''),
+  GOOGLE_CLIENT_SECRET: z.string().optional().default(''),
   SSLCOMMERZ_STORE_ID: z.string().optional().default(''),
   SSLCOMMERZ_STORE_PASSWORD: z.string().optional().default(''),
 });
@@ -34,4 +36,5 @@ export const isProduction = env.NODE_ENV === 'production';
 export const emailProvider: 'brevo' | 'resend' | 'none' = env.BREVO_API_KEY ? 'brevo' : env.RESEND_API_KEY ? 'resend' : 'none';
 export const emailEnabled = emailProvider !== 'none';
 export const cloudinaryEnabled = !!(env.CLOUDINARY_CLOUD_NAME && env.CLOUDINARY_API_KEY && env.CLOUDINARY_API_SECRET);
+export const googleEnabled = !!(env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET);
 export const sslcommerzEnabled = !!(env.SSLCOMMERZ_STORE_ID && env.SSLCOMMERZ_STORE_PASSWORD);
