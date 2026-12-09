@@ -263,7 +263,7 @@ export const startConversationSchema = z
     wantedPostId: z.string().optional(),
     otherUserId: z.string().optional(),
   })
-  .refine((v) => v.listingId || v.wantedPostId, 'A chat starts from an item or a wanted post');
+  .refine((v) => v.listingId || v.wantedPostId || v.otherUserId, 'A chat starts from an item, a wanted post or a member');
 
 export const sendMessageSchema = z
   .object({

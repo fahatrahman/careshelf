@@ -10,6 +10,7 @@ import { api, qs } from "@/lib/api";
 import { ago, areaLabel, day, taka } from "@/lib/format";
 import { useMe } from "@/providers/auth";
 import { ReportDialog } from "@/components/shared/actions";
+import { MessageButton } from "@/features/chat/message-button";
 import { EmptyState, Section, Stars, TypeBadge, UserAvatar } from "@/components/shared/bits";
 
 export default function MemberPage() {
@@ -39,7 +40,12 @@ export default function MemberPage() {
           </div>
         </div>
         {u.bio && <p className="relative mt-5 text-muted-foreground">{u.bio}</p>}
-        {me && me.id !== u.id && <div className="relative mt-3"><ReportDialog targetType="USER" targetId={u.id} label="Report member" /></div>}
+        {me?.id !== u.id && (
+          <div className="relative mt-5 flex flex-wrap items-center gap-2">
+            <MessageButton otherUserId={u.id} label={`Message ${u.name.split(" ")[0]}`} className="rounded-full" />
+            {me && <ReportDialog targetType="USER" targetId={u.id} label="Report member" />}
+          </div>
+        )}
       </motion.div>
       <MemberListings memberId={u.id} />
       <ExchangeHistory history={u.history ?? []} />

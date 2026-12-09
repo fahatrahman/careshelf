@@ -138,6 +138,19 @@ describe('Payments and community features', () => {
       expect((await asker.post('/chats', { listingId: item })).body.id).toBe(chat);
     });
 
+    it('members can message each other directly from a profile', async () => {
+      const a = await t.member();
+      const b = await t.member();
+      const chat = (await a.post('/chats', { otherUserId: b.id })).body.id;
+      expect(chat).toBeTruthy();
+      ok(await a.post(`/chats/${chat}/messages`, { body: 'Hi from your profile' }));
+      expect(JSON.stringify((await b.get(`/chats/${chat}`)).body)).toContain('Hi from your profile');
+      expect((await b.post('/chats', { otherUserId: a.id })).body.id).toBe(chat); // same chat from either side
+      expect((await a.post('/chats', { otherUserId: a.id })).body.code).toBe('SELF_CHAT');
+      expect((await a.post('/chats', { otherUserId: 'nobody' })).status).toBe(404);
+      expect((await a.post('/chats', {})).status).toBe(400);
+    });
+
     it('an owner can only message people who requested their item', async () => {
       const owner = await t.member();
       const stranger = await t.member();

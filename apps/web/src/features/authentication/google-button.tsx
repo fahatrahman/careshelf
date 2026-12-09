@@ -25,8 +25,13 @@ export function GoogleSignIn({ next }: { next?: string | null }) {
   const href = `/api/auth/google${next && next.startsWith("/") ? `?next=${encodeURIComponent(next)}` : ""}`;
   return (
     <div className="space-y-4">
-      <Button asChild variant="outline" className="h-11 w-full rounded-full bg-background font-medium" onClick={() => setBusy(true)}>
-        <a href={href}>{busy ? <Loader2 className="size-4 animate-spin" /> : <GoogleMark />} Continue with Google</a>
+      <Button asChild variant="outline" className="h-11 w-full rounded-full bg-background font-medium">
+        <a
+          href={href}
+          aria-disabled={busy}
+          className={busy ? "pointer-events-none opacity-70" : undefined}
+          onClick={(e) => { if (busy) e.preventDefault(); else setBusy(true); }}
+        >{busy ? <Loader2 className="size-4 animate-spin" /> : <GoogleMark />} Continue with Google</a>
       </Button>
       <div className="flex items-center gap-3 text-xs text-muted-foreground"><span className="h-px flex-1 bg-border" />or use your email<span className="h-px flex-1 bg-border" /></div>
     </div>
@@ -40,3 +45,18 @@ export const GOOGLE_ERRORS: Record<string, string> = {
   google_off: "Google sign-in isn't set up on this site yet.",
   suspended: "Your account is suspended. Please contact the CareShelf team.",
 };
+
+/** Plain-language hint for each reason code the server adds to a failed Google sign-in. */
+const GOOGLE_REASONS: Record<string, string> = {
+  expired: "The sign-in took longer than 10 minutes or cookies are blocked. Please try again.",
+  state: "The sign-in was started in another tab or window. Please try again from this page.",
+  exchange: "Google didn't accept the sign-in. Please try again.",
+  account: "We couldn't open your account. Please try again.",
+  google: "Google reported a problem. Please try again.",
+};
+
+export function googleErrorText(error: string | null, reason: string | null) {
+  if (!error || !GOOGLE_ERRORS[error]) return null;
+  if (error !== "google_failed" || !reason) return { title: GOOGLE_ERRORS[error] };
+  return { title: "Google sign-in didn't work.", description: `${GOOGLE_REASONS[reason] ?? "Please try again."} (code: ${reason})` };
+}

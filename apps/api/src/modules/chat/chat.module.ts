@@ -32,8 +32,13 @@ export class ChatService {
         if (!asked) throw Forbidden('You can only message members who requested this item');
         otherId = input.otherUserId;
       } else otherId = l.ownerId;
+    } else if (!input.wantedPostId) {
+      // Direct message from a member's profile, not tied to an item or post.
+      const other = await this.prisma.user.findUnique({ where: { id: input.otherUserId! }, select: { id: true, status: true } });
+      if (!other || other.status !== 'ACTIVE') throw NotFound('Member');
+      otherId = other.id;
     } else {
-      const p = await this.prisma.wantedPost.findUnique({ where: { id: input.wantedPostId! } });
+      const p = await this.prisma.wantedPost.findUnique({ where: { id: input.wantedPostId } });
       if (!p || p.hiddenAt || p.status === 'REMOVED') throw NotFound('Wanted post');
       if (p.authorId === user.id) {
         if (!input.otherUserId) throw BadRequest('PICK_MEMBER', 'Choose who to message');

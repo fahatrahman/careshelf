@@ -8,6 +8,7 @@ import { toast } from "sonner";
 import { AREAS, signUpSchema } from "@careshelf/contracts";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { PasswordInput } from "@/components/ui/password-input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { ApiError, errorMessage, post } from "@/lib/api";
@@ -61,7 +62,7 @@ export default function SignUpPage() {
       >
         <div className="space-y-2"><Label>Full name</Label><Input value={v.name} onChange={set("name")} className="h-11" autoComplete="name" /><FieldError msg={errors.name} /></div>
         <div className="space-y-2"><Label>Email</Label><Input type="email" value={v.email} onChange={set("email")} className="h-11" autoComplete="email" /><FieldError msg={errors.email} /></div>
-        <div className="space-y-2"><Label>Password</Label><Input type="password" value={v.password} onChange={set("password")} className="h-11" autoComplete="new-password" /><FieldError msg={errors.password} /><p className="text-xs text-muted-foreground">8+ characters with a letter and a number.</p></div>
+        <div className="space-y-2"><Label>Password</Label><PasswordInput value={v.password} onChange={set("password")} className="h-11" autoComplete="new-password" /><FieldError msg={errors.password} /><p className="text-xs text-muted-foreground">8+ characters with a letter and a number.</p></div>
         <div className="space-y-2">
           <Label>Your area</Label>
           <Select value={v.area} onValueChange={set("area")}><SelectTrigger className="h-11 w-full"><SelectValue /></SelectTrigger><SelectContent>{AREAS.map((a) => <SelectItem key={a} value={a}>{areaLabel(a)}</SelectItem>)}</SelectContent></Select>

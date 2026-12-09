@@ -2,7 +2,7 @@ import { Body, Controller, Get, HttpCode, Injectable, Logger, Module, Post, Quer
 import { createHash } from 'node:crypto';
 import type { Request, Response } from 'express';
 import { googleCompleteSchema } from '@careshelf/contracts';
-import { newToken, setSessionCookie, signPayload, startSession, verifyPayload } from '../../common/auth';
+import { newToken, SESSION_COOKIE, SessionLoader, setSessionCookie, signPayload, startSession, verifyPayload } from '../../common/auth';
 import { AppError, Conflict } from '../../common/errors';
 import { ZodPipe } from '../../common/zod.pipe';
 import { env, googleEnabled, isProduction } from '../../configuration/env';
@@ -15,7 +15,10 @@ const AUTHORIZE_URL = 'https://accounts.google.com/o/oauth2/v2/auth';
 const TOKEN_URL = 'https://oauth2.googleapis.com/token';
 
 export interface GoogleProfile { sub: string; email: string; emailVerified: boolean; name: string; picture?: string }
-type Flow = { state: string; verifier: string; next: string };
+type Flow = { state: string; verifier: string; next: string; at: number };
+/** Up to a few sign-ins in progress at once (double click, second tab, Back and try again), each valid for 10 minutes. */
+type Flows = { flows: Flow[] };
+const FLOW_TTL_MS = 600_000;
 type Pending = { sub: string; email: string; name: string; picture?: string; next: string };
 
 const cookieOptions = (maxAgeMs: number) => ({ httpOnly: true, sameSite: 'lax' as const, secure: isProduction, path: '/', maxAge: maxAgeMs });
@@ -86,7 +89,7 @@ export class GoogleAuthService {
   }
 
   fail(e: unknown) {
-    this.logger.warn(`Google sign-in failed: ${(e as Error).message}`);
+    this.logger.warn(`Google sign-in failed: ${(e as Error).message}`.slice(0, 500));
   }
 }
 
@@ -100,35 +103,61 @@ export class GoogleAuthController {
     return { google: googleEnabled };
   }
 
+  private readFlows(req: Request): Flow[] {
+    const now = Date.now();
+    return (verifyPayload<Flows>('google-flow', req.cookies?.[FLOW_COOKIE])?.flows ?? []).filter((f) => now - f.at < FLOW_TTL_MS);
+  }
+  private writeFlows(res: Response, flows: Flow[]) {
+    if (!flows.length) return res.clearCookie(FLOW_COOKIE, { path: '/' });
+    res.cookie(FLOW_COOKIE, signPayload('google-flow', { flows }, FLOW_TTL_MS / 1000), cookieOptions(FLOW_TTL_MS));
+  }
+
   @Get('google')
-  start(@Query('next') next: string | undefined, @Res() res: Response) {
+  start(@Query('next') next: string | undefined, @Req() req: Request, @Res() res: Response) {
     if (!googleEnabled) return res.redirect(`${env.WEB_URL}/sign-in?error=google_off`);
-    const flow: Flow = { state: newToken(), verifier: newToken(), next: safeNext(next) };
-    res.cookie(FLOW_COOKIE, signPayload('google-flow', flow, 600), cookieOptions(600_000));
+    const flow: Flow = { state: newToken(), verifier: newToken(), next: safeNext(next), at: Date.now() };
+    this.writeFlows(res, [...this.readFlows(req), flow].slice(-3));
     return res.redirect(this.google.authorizeUrl(flow.state, flow.verifier));
   }
 
   @Get('google/callback')
   async callback(@Query() q: Record<string, string>, @Req() req: Request, @Res() res: Response) {
-    const back = (error: string) => res.redirect(`${env.WEB_URL}/sign-in?error=${error}`);
-    const flow = verifyPayload<Flow>('google-flow', req.cookies?.[FLOW_COOKIE]);
-    res.clearCookie(FLOW_COOKIE, { path: '/' });
-    if (q.error) return back('google_cancelled');
-    if (!flow || !q.state || q.state !== flow.state || !q.code) return back('google_failed');
+    // `reason` is a short code shown in the error message, so a failure can be traced without server logs.
+    const back = (error: string, reason?: string) => res.redirect(`${env.WEB_URL}/sign-in?error=${error}${reason ? `&reason=${reason}` : ''}`);
+    const flows = this.readFlows(req);
+    const flow = flows.find((f) => f.state === q.state);
+    this.writeFlows(res, flows.filter((f) => f !== flow));
+    if (q.error) return q.error === 'access_denied' ? back('google_cancelled') : (this.google.fail(new Error(`Google returned ${q.error}`)), back('google_failed', 'google'));
+    if (!q.code) return back('google_failed', 'nocode');
+    if (!flow) {
+      this.google.fail(new Error(`No matching sign-in in progress (${flows.length} pending, cookie ${req.cookies?.[FLOW_COOKIE] ? 'present' : 'missing'})`));
+      // The same Google answer can arrive twice; if the first one already signed this browser in, just carry on.
+      const signedIn = await new SessionLoader(this.prisma).load(req.cookies?.[SESSION_COOKIE]);
+      if (signedIn?.user.status === 'ACTIVE') return res.redirect(`${env.WEB_URL}${signedIn.user.role === 'ADMIN' ? '/admin/dashboard' : '/dashboard'}`);
+      return back('google_failed', req.cookies?.[FLOW_COOKIE] ? 'state' : 'expired');
+    }
+    let profile: GoogleProfile;
     try {
-      const profile = await this.google.exchangeCode(q.code, flow.verifier);
+      profile = await this.google.exchangeCode(q.code, flow.verifier);
+    } catch (e) {
+      this.google.fail(e);
+      const signedIn = await new SessionLoader(this.prisma).load(req.cookies?.[SESSION_COOKIE]);
+      if (signedIn?.user.status === 'ACTIVE') return res.redirect(`${env.WEB_URL}${flow.next || '/dashboard'}`);
+      return back('google_failed', 'exchange');
+    }
+    try {
       const user = await this.google.resolve(profile);
       if (!user) {
         const pending: Pending = { sub: profile.sub, email: profile.email, name: profile.name, picture: profile.picture, next: flow.next };
         res.cookie(NEW_COOKIE, signPayload('google-new', pending, 900), cookieOptions(900_000));
         return res.redirect(`${env.WEB_URL}/sign-up/google`);
       }
-      if (user.status !== 'ACTIVE') return back(user.status === 'SUSPENDED' ? 'suspended' : 'google_failed');
+      if (user.status !== 'ACTIVE') return (user.status === 'SUSPENDED' ? back('suspended') : back('google_failed', 'status'));
       setSessionCookie(res, await startSession(this.prisma, user.id));
       return res.redirect(`${env.WEB_URL}${flow.next || (user.role === 'ADMIN' ? '/admin/dashboard' : '/dashboard')}`);
     } catch (e) {
       this.google.fail(e);
-      return back(e instanceof AppError && e.code === 'GOOGLE_EMAIL_UNVERIFIED' ? 'google_unverified' : 'google_failed');
+      return e instanceof AppError && e.code === 'GOOGLE_EMAIL_UNVERIFIED' ? back('google_unverified') : back('google_failed', 'account');
     }
   }
 

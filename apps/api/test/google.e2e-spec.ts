@@ -99,10 +99,30 @@ describe('Sign in with Google', () => {
     const c = t.client();
     await c.get('/auth/google');
     const spy = jest.spyOn(google, 'exchangeCode');
-    expect((await c.get('/auth/google/callback?code=x&state=forged')).location).toBe(`${WEB}/sign-in?error=google_failed`);
+    expect((await c.get('/auth/google/callback?code=x&state=forged')).location).toBe(`${WEB}/sign-in?error=google_failed&reason=state`);
     const stranger = t.client();
-    expect((await stranger.get('/auth/google/callback?code=x&state=anything')).location).toBe(`${WEB}/sign-in?error=google_failed`);
+    expect((await stranger.get('/auth/google/callback?code=x&state=anything')).location).toBe(`${WEB}/sign-in?error=google_failed&reason=expired`);
     expect(spy).not.toHaveBeenCalled();
+  });
+
+  it('still works after pressing the button twice or starting in two tabs', async () => {
+    const c = t.client();
+    const p = profile();
+    await t.prisma.user.create({ data: { email: p.email, name: p.name, area: 'DHAKA', googleId: p.sub, emailVerifiedAt: new Date() } });
+    const first = new URL((await c.get('/auth/google')).location!).searchParams.get('state');
+    await c.get('/auth/google'); // a second attempt overwrote the only saved attempt before this fix
+    jest.spyOn(google, 'exchangeCode').mockResolvedValueOnce(p);
+    expect((await c.get(`/auth/google/callback?code=one&state=${first}`)).location).toBe(`${WEB}/dashboard`);
+    expect((await c.get('/auth/me')).body.user.email).toBe(p.email);
+    // The same answer arriving again is harmless for a browser that is already signed in.
+    expect((await c.get(`/auth/google/callback?code=one&state=${first}`)).location).toBe(`${WEB}/dashboard`);
+  });
+
+  it('says why when Google refuses the code', async () => {
+    const c = t.client();
+    const state = new URL((await c.get('/auth/google')).location!).searchParams.get('state');
+    jest.spyOn(google, 'exchangeCode').mockRejectedValueOnce(new Error('invalid_grant'));
+    expect((await c.get(`/auth/google/callback?code=used&state=${state}`)).location).toBe(`${WEB}/sign-in?error=google_failed&reason=exchange`);
   });
 
   it('handles the member pressing Cancel on Google', async () => {

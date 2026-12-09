@@ -19,6 +19,7 @@ import { api, del, errorMessage, patch, post } from "@/lib/api";
 import { ago, areaLabel, categoryLabel, conditionLabel, day, taka, timeLeft } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { useMe } from "@/providers/auth";
+import { MessageButton } from "@/features/chat/message-button";
 import { ConfirmAction, ReportDialog } from "@/components/shared/actions";
 import { Pill, Stars, TypeBadge, UserAvatar } from "@/components/shared/bits";
 
@@ -229,15 +230,24 @@ export default function ItemPage() {
           </div>
 
           {/* Owner */}
-          <Link href={`/members/${l.owner.id}`} className="flex items-center gap-3 rounded-2xl border bg-card p-4 transition hover:border-primary/40">
-            <UserAvatar name={l.owner.name} src={l.owner.avatarUrl} className="size-12" />
-            <div className="flex-1">
-              <div className="font-semibold">{l.owner.name}</div>
-              <div className="flex items-center gap-2 text-xs text-muted-foreground">
-                <Stars value={l.owner.rating.average} /> {l.owner.rating.count ? `${l.owner.rating.average} (${l.owner.rating.count})` : "No reviews yet"} · since {day(l.owner.memberSince)}
+          <div className="flex flex-wrap items-center gap-3 rounded-2xl border bg-card p-4 transition hover:border-primary/40">
+            <Link href={`/members/${l.owner.id}`} className="flex min-w-0 flex-1 items-center gap-3">
+              <UserAvatar name={l.owner.name} src={l.owner.avatarUrl} className="size-12" />
+              <div className="min-w-0 flex-1">
+                <div className="font-semibold hover:text-primary">{l.owner.name}</div>
+                <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+                  <Stars value={l.owner.rating.average} /> {l.owner.rating.count ? `${l.owner.rating.average} (${l.owner.rating.count})` : "No reviews yet"} · since {day(l.owner.memberSince)}
+                </div>
               </div>
-            </div>
-          </Link>
+            </Link>
+            {!l.viewer.isOwner && (
+              <MessageButton
+                listingId={l.id}
+                label={`Message ${l.type === "PAID" ? "seller" : l.type === "BORROW" ? "lender" : "giver"}`}
+                className="rounded-full"
+              />
+            )}
+          </div>
 
           <div className="space-y-2">
             <h2 className="font-semibold">Description</h2>

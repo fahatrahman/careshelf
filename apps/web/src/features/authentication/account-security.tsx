@@ -6,6 +6,7 @@ import { changePasswordSchema } from "@careshelf/contracts";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import { PasswordInput } from "@/components/ui/password-input";
 import { Label } from "@/components/ui/label";
 import { Section } from "@/components/shared/bits";
 import { errorMessage, post } from "@/lib/api";
@@ -41,9 +42,9 @@ export function ChangePasswordSection({ hasPassword = true, onChanged }: { hasPa
           finally { setBusy(false); }
         }}
       >
-        {hasPassword && <div className="space-y-2"><Label>Current password</Label><Input type="password" autoComplete="current-password" value={v.currentPassword} onChange={set("currentPassword")} /><FieldError msg={errors.currentPassword} /></div>}
-        <div className="space-y-2"><Label>New password</Label><Input type="password" autoComplete="new-password" value={v.newPassword} onChange={set("newPassword")} /><FieldError msg={errors.newPassword} /><p className="text-xs text-muted-foreground">8+ characters with a letter and a number.</p></div>
-        <div className="space-y-2"><Label>Confirm new password</Label><Input type="password" autoComplete="new-password" value={v.confirm} onChange={set("confirm")} /><FieldError msg={errors.confirm} /></div>
+        {hasPassword && <div className="space-y-2"><Label>Current password</Label><PasswordInput autoComplete="current-password" value={v.currentPassword} onChange={set("currentPassword")} /><FieldError msg={errors.currentPassword} /></div>}
+        <div className="space-y-2"><Label>New password</Label><PasswordInput autoComplete="new-password" value={v.newPassword} onChange={set("newPassword")} /><FieldError msg={errors.newPassword} /><p className="text-xs text-muted-foreground">8+ characters with a letter and a number.</p></div>
+        <div className="space-y-2"><Label>Confirm new password</Label><PasswordInput autoComplete="new-password" value={v.confirm} onChange={set("confirm")} /><FieldError msg={errors.confirm} /></div>
         <div><Button type="submit" className="rounded-full" disabled={busy}>{busy ? <Loader2 className="size-4 animate-spin" /> : <KeyRound className="size-4" />} {hasPassword ? "Update password" : "Set password"}</Button></div>
       </form>
     </Section>
@@ -70,7 +71,7 @@ export function DeleteAccountSection({ hasPassword = true }: { hasPassword?: boo
             <DialogDescription>Finish any ongoing handovers, loans or payments first. This cannot be undone.</DialogDescription>
           </DialogHeader>
           <div className="space-y-4">
-            {hasPassword && <div className="space-y-2"><Label>Your password</Label><Input type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} /></div>}
+            {hasPassword && <div className="space-y-2"><Label>Your password</Label><PasswordInput autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} /></div>}
             <div className="space-y-2"><Label>Type <b>DELETE</b> to confirm</Label><Input value={confirm} onChange={(e) => setConfirm(e.target.value)} /></div>
           </div>
           <DialogFooter>

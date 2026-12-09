@@ -7,10 +7,11 @@ import { Suspense, useEffect, useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { PasswordInput } from "@/components/ui/password-input";
 import { Label } from "@/components/ui/label";
 import { errorMessage, post } from "@/lib/api";
 import { AuthShell } from "@/features/authentication/auth-shell";
-import { GOOGLE_ERRORS, GoogleSignIn } from "@/features/authentication/google-button";
+import { googleErrorText, GoogleSignIn } from "@/features/authentication/google-button";
 
 function SignInForm() {
   const router = useRouter();
@@ -21,7 +22,11 @@ function SignInForm() {
   const [busy, setBusy] = useState(false);
   const next = params.get("next");
   const error = params.get("error");
-  useEffect(() => { if (error && GOOGLE_ERRORS[error]) toast.error(GOOGLE_ERRORS[error], { id: "google-error" }); }, [error]);
+  const reason = params.get("reason");
+  useEffect(() => {
+    const msg = googleErrorText(error, reason);
+    if (msg) toast.error(msg.title, { id: "google-error", description: msg.description, duration: 8000 });
+  }, [error, reason]);
   return (
     <div className="space-y-4">
     <GoogleSignIn next={next} />
@@ -42,7 +47,7 @@ function SignInForm() {
       <div className="space-y-2"><Label htmlFor="email">Email</Label><Input id="email" type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} required className="h-11" /></div>
       <div className="space-y-2">
         <div className="flex justify-between"><Label htmlFor="password">Password</Label><Link href="/forgot-password" className="text-xs text-primary hover:underline">Forgot password?</Link></div>
-        <Input id="password" type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} required className="h-11" />
+        <PasswordInput id="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} required className="h-11" />
       </div>
       <Button type="submit" className="h-11 w-full rounded-full" disabled={busy}>{busy && <Loader2 className="size-4 animate-spin" />} Sign in</Button>
       <p className="text-center text-sm text-muted-foreground">New here? <Link href="/sign-up" className="font-medium text-primary hover:underline">Create an account</Link></p>

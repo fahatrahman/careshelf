@@ -23,7 +23,7 @@ export function ChatLayout({ activeId, children }: { activeId?: string; children
                   <UserAvatar name={c.other.name} src={c.other.avatarUrl} />
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center justify-between gap-2"><span className="truncate font-medium">{c.other.name}</span><span className="text-[11px] whitespace-nowrap text-muted-foreground">{ago(c.lastMessageAt)}</span></div>
-                    <div className="flex items-center gap-1.5 text-xs text-muted-foreground">{c.context && <TypeBadge type={c.context.kind === "WANTED" ? "WANTED" : c.context.type} className="scale-90" />}<span className="truncate">{c.context?.title}</span></div>
+                    <div className="flex items-center gap-1.5 text-xs text-muted-foreground">{c.context && <TypeBadge type={c.context.kind === "WANTED" ? "WANTED" : c.context.type} className="scale-90" />}<span className="truncate">{c.context?.title ?? "Direct message"}</span></div>
                     <div className="flex items-center justify-between gap-2"><span className={cn("truncate text-sm", c.unread ? "font-semibold" : "text-muted-foreground")}>{c.lastMessage ? (c.lastMessage.offeredListingId ? "📦 Offered an item" : c.lastMessage.body) : "Say hello 👋"}</span>{c.unread > 0 && <span className="grid h-5 min-w-5 place-items-center rounded-full bg-primary px-1.5 text-[10px] font-bold text-primary-foreground">{c.unread}</span>}</div>
                   </div>
                 </Link>
