@@ -58,7 +58,12 @@ export class GoogleAuthService {
         redirect_uri: redirectUri(), grant_type: 'authorization_code',
       }),
     });
-    if (!res.ok) throw new Error(`Google token exchange failed: ${res.status} ${await res.text()}`);
+    if (!res.ok) {
+      const text = await res.text();
+      let code = 'http_' + res.status;
+      try { code = String(JSON.parse(text).error ?? code); } catch {}
+      throw Object.assign(new Error(`Google token exchange failed: ${res.status} ${text}`), { googleError: code.replace(/[^a-z_0-9]/gi, '').slice(0, 40) });
+    }
     const { id_token } = (await res.json()) as { id_token?: string };
     const claims = JSON.parse(Buffer.from(String(id_token).split('.')[1] ?? '', 'base64url').toString());
     if (claims.aud !== env.GOOGLE_CLIENT_ID || !['accounts.google.com', 'https://accounts.google.com'].includes(claims.iss) || claims.exp * 1000 < Date.now())
@@ -143,7 +148,9 @@ export class GoogleAuthController {
       this.google.fail(e);
       const signedIn = await new SessionLoader(this.prisma).load(req.cookies?.[SESSION_COOKIE]);
       if (signedIn?.user.status === 'ACTIVE') return res.redirect(`${env.WEB_URL}${flow.next || '/dashboard'}`);
-      return back('google_failed', 'exchange');
+      // Google's own error word (e.g. invalid_client, invalid_grant, redirect_uri_mismatch) pinpoints the cause.
+      const detail = (e as { googleError?: string }).googleError;
+      return back('google_failed', detail ? `exchange-${detail}` : 'exchange');
     }
     try {
       const user = await this.google.resolve(profile);

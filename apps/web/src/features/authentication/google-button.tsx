@@ -58,5 +58,5 @@ const GOOGLE_REASONS: Record<string, string> = {
 export function googleErrorText(error: string | null, reason: string | null) {
   if (!error || !GOOGLE_ERRORS[error]) return null;
   if (error !== "google_failed" || !reason) return { title: GOOGLE_ERRORS[error] };
-  return { title: "Google sign-in didn't work.", description: `${GOOGLE_REASONS[reason] ?? "Please try again."} (code: ${reason})` };
+  return { title: "Google sign-in didn't work.", description: `${GOOGLE_REASONS[reason] ?? GOOGLE_REASONS[reason.split("-")[0]] ?? "Please try again."} (code: ${reason})` };
 }
